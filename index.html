@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F3443" />
+  <meta name="description" content="Offline-first Labour Billing, Customer Ledger &amp; P&amp;L PWA for M/S Nazmul Twisting Mills." />
+  <title>M/S Nazmul Twisting Mills — Labour Billing</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Password / PIN Lock Screen -->
+  <div id="lockScreen" class="lock-screen hidden" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-card">
+      <img src="./icon-192.png" alt="NTM Logo" class="lock-logo" />
+      <h1 id="lockTitle">M/S Nazmul Twisting Mills</h1>
+      <p class="muted">Enter your app password to unlock records.</p>
+      <form id="unlockForm" autocomplete="off">
+        <label class="sr-only" for="unlockPassword">App Password</label>
+        <input id="unlockPassword" type="password" inputmode="text" placeholder="Password" required />
+        <p id="unlockError" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary btn-block">Unlock App</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div id="appShell" class="app-shell">
+    <header class="topbar no-print">
+      <div class="brand">
+        <img src="./icon-192.png" alt="NTM" class="brand-icon" />
+        <div>
+          <div class="brand-title" id="headerMillName">M/S Nazmul Twisting Mills</div>
+          <div class="brand-sub" id="headerMillSub">Telkupi, Sirajganj-6700 • Offline Ready</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="offlineBadge" class="status-pill">Offline Ready</span>
+        <button id="lockNowBtn" class="btn btn-ghost btn-sm hidden" title="Lock App">Lock</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== DASHBOARD ==================== -->
+      <section id="tab-dashboard" class="tab-panel active" aria-label="Dashboard">
+        <div class="section-head">
+          <h2>Overview</h2>
+          <button class="btn btn-primary btn-sm" data-goto="billing">+ New Weekly Bill</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card accent-teal">
+            <span class="kpi-label">Latest Machine Output</span>
+            <span class="kpi-value" id="kpiOutput">0.00 lb</span>
+            <span class="kpi-meta" id="kpiOutputMeta">No saved bills yet</span>
+          </div>
+          <div class="kpi-card accent-gold">
+            <span class="kpi-label">Total Payroll Due</span>
+            <span class="kpi-value" id="kpiDue">৳ 0.00</span>
+            <span class="kpi-meta" id="kpiDueMeta">Unpaid balance across bills</span>
+          </div>
+          <div class="kpi-card accent-slate">
+            <span class="kpi-label">Customer Receivable</span>
+            <span class="kpi-value" id="kpiReceivable">৳ 0.00</span>
+            <span class="kpi-meta" id="kpiReceivableMeta">Pending cash collection</span>
+          </div>
+          <div class="kpi-card accent-green">
+            <span class="kpi-label">Net Profit (All Records)</span>
+            <span class="kpi-value" id="kpiProfit">৳ 0.00</span>
+            <span class="kpi-meta" id="kpiProfitMeta">Revenue − Labour − Expenses</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Quick Actions</h3>
+          </div>
+          <div class="quick-grid">
+            <button class="quick-btn" data-goto="billing">
+              <span class="q-icon">🧾</span>
+              <span>Weekly Payroll</span>
+            </button>
+            <button class="quick-btn" data-goto="customers">
+              <span class="q-icon">🧵</span>
+              <span>Customer Ledger</span>
+            </button>
+            <button class="quick-btn" data-goto="expenses">
+              <span class="q-icon">⚡</span>
+              <span>Expenses &amp; P&amp;L</span>
+            </button>
+            <button class="quick-btn" data-goto="history">
+              <span class="q-icon">🗂️</span>
+              <span>History &amp; Search</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Recent Weekly Bills</h3>
+            <button class="link-btn" data-goto="history">View all</button>
+          </div>
+          <div id="recentBillsList" class="empty-state">
+            No weekly bills saved yet. Create your first bill under <strong>Weekly Bill</strong>.
+          </div>
+        </div>
+
+        <div class="card notice-card" id="lockTipCard">
+          <div>
+            <strong>Security Tip:</strong> Enable an app password in <strong>Settings</strong> to lock records on shared phones, and export backups regularly to keep a copy in Google Drive.
+          </div>
+          <button class="btn btn-outline btn-sm" data-goto="settings">Open Settings</button>
+        </div>
+      </section>
+
+      <!-- ==================== WEEKLY BILLING ==================== -->
+      <section id="tab-billing" class="tab-panel" aria-label="Weekly Labour Billing">
+        <div class="section-head">
+          <h2 id="billingHeading">Weekly Labour Bill</h2>
+          <div class="head-actions">
+            <button id="resetBillBtn" class="btn btn-outline btn-sm">New Blank</button>
+            <button id="loadDefaultsBtn" class="btn btn-ghost btn-sm">Load Defaults</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-row three-col">
+            <div class="field">
+              <label for="billDate">Bill Date</label>
+              <input id="billDate" type="date" />
+            </div>
+            <div class="field">
+              <label for="billCycleLabel">Cycle / Period Note</label>
+              <input id="billCycleLabel" type="text" placeholder="e.g., Week 3 Dec 2026" />
+            </div>
+            <div class="field">
+              <label for="billRateBasis">Rate Basis</label>
+              <select id="billRateBasis">
+                <option value="1">Per 1 lb (direct: Prod × Rate)</option>
+                <option value="10">Per 10 lb unit ((Prod / 10) × Rate)</option>
+              </select>
+            </div>
+          </div>
+          <div class="inline-options">
+            <label class="checkbox-label">
+              <input id="autoSyncDrum" type="checkbox" checked />
+              Auto-copy Drum production from Main Machines (when counts match)
+            </label>
+            <label class="checkbox-label">
+              <input id="autoSyncKun" type="checkbox" checked />
+              Auto-set Kun production to total Main Machine output (when Kun = 1)
+            </label>
+          </div>
+        </div>
+
+        <!-- Machine Workers -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Main Machine Workers</h3>
+              <span class="muted small">Rate: <strong id="lblRateMain">৳ 45.00</strong> <span class="basis-suffix">/ lb</span></span>
+            </div>
+            <button class="btn btn-outline btn-sm" id="addMachineBtn">+ Add Main</button>
+          </div>
+          <div id="machineRows" class="entry-list"></div>
+        </div>
+
+        <!-- Drum Workers -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Drum Machine Workers</h3>
+              <span class="muted small">Rate: <strong id="lblRateDrum">৳ 28.00</strong> <span class="basis-suffix">/ lb</span></span>
+            </div>
+            <button class="btn btn-outline btn-sm" id="addDrumBtn">+ Add Drum</button>
+          </div>
+          <div id="drumRows" class="entry-list"></div>
+        </div>
+
+        <!-- Kun Workers -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Kun Machine Workers</h3>
+              <span class="muted small">Rate: <strong id="lblRateKun">৳ 19.00</strong> <span class="basis-suffix">/ lb</span></span>
+            </div>
+            <button class="btn btn-outline btn-sm" id="addKunBtn">+ Add Kun</button>
+          </div>
+          <div id="kunRows" class="entry-list"></div>
+        </div>
+
+        <!-- Delivery Drivers (Manual Taka Entry) -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Delivery Drivers (Manual Taka Entry)</h3>
+              <span class="muted small">Enter agreed weekly or trip bill directly in BDT (৳)</span>
+            </div>
+            <button class="btn btn-outline btn-sm" id="addDriverBtn">+ Add Driver</button>
+          </div>
+          <div id="driverRows" class="entry-list"></div>
+        </div>
+
+        <!-- Per-Person Adjustments (Grouped by Worker Name) -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Per-Worker Adjustments (Grouped)</h3>
+              <span class="muted small">Workers assigned to multiple machines are combined so Taken, Bonus &amp; Rounding apply once per person.</span>
+            </div>
+          </div>
+          <div id="personAdjustments" class="table-wrap"></div>
+        </div>
+
+        <!-- Live Preview Table -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Live Bill Preview</h3>
+            <div class="head-actions">
+              <span class="muted small" id="previewMeta"></span>
+            </div>
+          </div>
+          <div id="liveBillPreview" class="table-wrap"></div>
+          <div class="summary-strip" id="liveSummaryStrip"></div>
+          <div class="action-bar">
+            <button id="saveBillBtn" class="btn btn-primary">Save Weekly Bill</button>
+            <button id="printBillBtn" class="btn btn-outline">Print / PDF</button>
+            <button id="exportTxtBtn" class="btn btn-outline">Export .TXT</button>
+            <button id="exportCsvBtn" class="btn btn-outline">Export .CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CUSTOMER LEDGER ==================== -->
+      <section id="tab-customers" class="tab-panel" aria-label="Customer Ledger">
+        <div class="section-head">
+          <h2>Customer Ledger</h2>
+          <button id="exportCustomersCsvBtn" class="btn btn-outline btn-sm">Export CSV</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Record Customer Entry</h3>
+            <span class="muted small">Default processing rate: <strong id="lblCustomerRate">৳ 23.00/lb</strong></span>
+          </div>
+          <form id="customerEntryForm">
+            <div class="form-row three-col">
+              <div class="field">
+                <label for="custDate">Date</label>
+                <input id="custDate" type="date" required />
+              </div>
+              <div class="field">
+                <label for="custName">Customer Name</label>
+                <input id="custName" type="text" list="customerSuggestions" placeholder="Party / Customer name" required />
+                <datalist id="customerSuggestions"></datalist>
+              </div>
+              <div class="field">
+                <label for="custType">Entry Type</label>
+                <select id="custType">
+                  <option value="delivery">Weekly Delivery (Billable)</option>
+                  <option value="beam_in">Raw Yarn Beam Received</option>
+                  <option value="payment">Cash Payment Received</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row four-col">
+              <div class="field" id="custWeightWrap">
+                <label for="custWeight">Weight (lb)</label>
+                <input id="custWeight" type="number" step="0.01" min="0" placeholder="0.00" />
+              </div>
+              <div class="field" id="custRateWrap">
+                <label for="custRate">Rate (৳/lb)</label>
+                <input id="custRate" type="number" step="0.01" min="0" placeholder="23.00" />
+              </div>
+              <div class="field" id="custAmountWrap">
+                <label for="custAmount">Amount (৳)</label>
+                <input id="custAmount" type="number" step="0.01" min="0" placeholder="Auto or manual" />
+              </div>
+              <div class="field">
+                <label for="custNote">Note / Slip No.</label>
+                <input id="custNote" type="text" placeholder="Beam count, bill ref..." />
+              </div>
+            </div>
+            <div class="action-bar">
+              <button type="submit" class="btn btn-primary">Add Ledger Entry</button>
+              <button type="button" id="printCustomerBtn" class="btn btn-outline">Print / PDF Statement</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Customer Balances</h3>
+            <input id="customerSearch" type="search" class="search-input" placeholder="Search customer or note..." />
+          </div>
+          <div id="customerSummaryTable" class="table-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Ledger Transactions</h3>
+            <span class="muted small" id="custTxnCount">0 entries</span>
+          </div>
+          <div id="customerTxnTable" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ==================== EXPENSES & P&L ==================== -->
+      <section id="tab-expenses" class="tab-panel" aria-label="Expenses and Profit Loss">
+        <div class="section-head">
+          <h2>Expenses &amp; P&amp;L</h2>
+          <button id="printPnlBtn" class="btn btn-outline btn-sm">Print / PDF P&amp;L</button>
+        </div>
+
+        <div class="card">
+          <h3>Add Factory Expense</h3>
+          <form id="expenseForm">
+            <div class="form-row four-col">
+              <div class="field">
+                <label for="expDate">Date</label>
+                <input id="expDate" type="date" required />
+              </div>
+              <div class="field">
+                <label for="expCategory">Category</label>
+                <select id="expCategory">
+                  <option value="Industrial Electricity">Industrial Electricity</option>
+                  <option value="Residential Electricity">Residential Electricity</option>
+                  <option value="Maintenance & Repair">Maintenance &amp; Repair</option>
+                  <option value="Spare Parts">Spare Parts</option>
+                  <option value="Transport / Fuel">Transport / Fuel</option>
+                  <option value="Misc / Tea / Supplies">Misc / Tea / Supplies</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="expAmount">Amount (৳)</label>
+                <input id="expAmount" type="number" step="0.01" min="0" placeholder="0.00" required />
+              </div>
+              <div class="field">
+                <label for="expNote">Description</label>
+                <input id="expNote" type="text" placeholder="Meter reading, motor repair..." />
+              </div>
+            </div>
+            <div class="action-bar">
+              <button type="submit" class="btn btn-primary">Add Expense</button>
+              <button type="button" id="exportExpCsvBtn" class="btn btn-outline">Export Expenses CSV</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Profit &amp; Loss Statement</h3>
+            <div class="date-filter">
+              <input id="pnlFrom" type="date" title="From date" />
+              <span class="muted">to</span>
+              <input id="pnlTo" type="date" title="To date" />
+              <button id="pnlClearFilter" class="btn btn-ghost btn-sm">All</button>
+            </div>
+          </div>
+          <div id="pnlStatement"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Expense Records</h3>
+            <input id="expenseSearch" type="search" class="search-input" placeholder="Search category or note..." />
+          </div>
+          <div id="expenseTable" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ==================== HISTORY & SEARCH ==================== -->
+      <section id="tab-history" class="tab-panel" aria-label="Bill History and Search">
+        <div class="section-head">
+          <h2>Bill History</h2>
+          <button id="exportAllHistoryCsvBtn" class="btn btn-outline btn-sm">Export All CSV</button>
+        </div>
+
+        <div class="card">
+          <div class="filter-bar">
+            <input id="historySearch" type="search" class="search-input grow" placeholder="Live search by worker name, date, cycle, driver..." />
+            <select id="historyStatusFilter" class="select-sm">
+              <option value="all">All Status</option>
+              <option value="due">With Due &gt; 0</option>
+              <option value="settled">Settled (Due = 0)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="historyList"></div>
+      </section>
+
+      <!-- ==================== SETTINGS & BACKUP ==================== -->
+      <section id="tab-settings" class="tab-panel" aria-label="Settings and Backup">
+        <div class="section-head">
+          <h2>Settings &amp; Backup</h2>
+        </div>
+
+        <div class="card">
+          <h3>Mill Profile</h3>
+          <form id="millProfileForm">
+            <div class="form-row three-col">
+              <div class="field">
+                <label for="setMillName">Mill Name</label>
+                <input id="setMillName" type="text" required />
+              </div>
+              <div class="field">
+                <label for="setMillAddress">Address</label>
+                <input id="setMillAddress" type="text" required />
+              </div>
+              <div class="field">
+                <label for="setMillMobile">Mobile</label>
+                <input id="setMillMobile" type="text" required />
+              </div>
+            </div>
+            <div class="form-row four-col">
+              <div class="field">
+                <label for="setRateMain">Main Machine Rate (৳)</label>
+                <input id="setRateMain" type="number" step="0.01" min="0" required />
+              </div>
+              <div class="field">
+                <label for="setRateDrum">Drum Rate (৳)</label>
+                <input id="setRateDrum" type="number" step="0.01" min="0" required />
+              </div>
+              <div class="field">
+                <label for="setRateKun">Kun Rate (৳)</label>
+                <input id="setRateKun" type="number" step="0.01" min="0" required />
+              </div>
+              <div class="field">
+                <label for="setRateCustomer">Customer Rate (৳/lb)</label>
+                <input id="setRateCustomer" type="number" step="0.01" min="0" required />
+              </div>
+            </div>
+            <div class="form-row three-col">
+              <div class="field">
+                <label for="setDefaultMainNames">Default Main Workers (comma separated)</label>
+                <input id="setDefaultMainNames" type="text" />
+              </div>
+              <div class="field">
+                <label for="setDefaultDrumNames">Default Drum Workers (comma separated)</label>
+                <input id="setDefaultDrumNames" type="text" />
+              </div>
+              <div class="field">
+                <label for="setDefaultKunNames">Default Kun Workers (comma separated)</label>
+                <input id="setDefaultKunNames" type="text" />
+              </div>
+            </div>
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="setDefaultDriverNames">Default Delivery Drivers (comma separated)</label>
+                <input id="setDefaultDriverNames" type="text" placeholder="e.g., Delivery Driver" />
+              </div>
+              <div class="field">
+                <label for="setRateBasis">Default Rate Basis</label>
+                <select id="setRateBasis">
+                  <option value="1">Per 1 lb (Prod × Rate)</option>
+                  <option value="10">Per 10 lb unit ((Prod / 10) × Rate)</option>
+                </select>
+              </div>
+            </div>
+            <div class="action-bar">
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+              <button type="button" id="restoreFactorySettingsBtn" class="btn btn-ghost">Reset Mill Defaults</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>App Password Lock</h3>
+          <p class="muted small">Locks this browser's view of your mill records using a locally hashed password (SHA-256). Note: forgetting the password prevents unlocking unless you clear browser data or restore an unencrypted backup.</p>
+          <div id="lockStatusLine" class="badge-line"></div>
+          <form id="setPasswordForm">
+            <div class="form-row three-col">
+              <div class="field">
+                <label for="newAppPass">New Password</label>
+                <input id="newAppPass" type="password" placeholder="Enter password" />
+              </div>
+              <div class="field">
+                <label for="confirmAppPass">Confirm Password</label>
+                <input id="confirmAppPass" type="password" placeholder="Repeat password" />
+              </div>
+              <div class="field align-end">
+                <button type="submit" class="btn btn-primary">Set / Update Lock</button>
+                <button type="button" id="disableLockBtn" class="btn btn-outline hidden">Disable Lock</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Backup &amp; Restore (Google Drive Friendly)</h3>
+          <p class="muted small">Export your entire database as JSON (plain or password-encrypted AES-GCM) and save the file to Google Drive, email, or phone storage. Restore anytime on any device.</p>
+          <div class="form-row two-col">
+            <div class="field">
+              <label for="backupPass">Optional Encryption Password</label>
+              <input id="backupPass" type="password" placeholder="Leave blank for plain JSON backup" />
+            </div>
+            <div class="field align-end">
+              <button id="exportBackupBtn" class="btn btn-primary">Download Backup</button>
+            </div>
+          </div>
+          <hr class="divider" />
+          <div class="form-row two-col">
+            <div class="field">
+              <label for="importBackupFile">Restore Backup File (.json)</label>
+              <input id="importBackupFile" type="file" accept=".json,application/json" />
+            </div>
+            <div class="field">
+              <label for="importBackupPass">Password (if encrypted)</label>
+              <input id="importBackupPass" type="password" placeholder="Only if encrypted" />
+            </div>
+          </div>
+          <div class="action-bar">
+            <button id="importBackupBtn" class="btn btn-outline">Restore From File</button>
+            <button id="loadDemoDataBtn" class="btn btn-ghost">Load Sample Week Data</button>
+            <button id="clearAllDataBtn" class="btn btn-danger-outline">Erase All Data</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Install as Android App</h3>
+          <p class="muted small">
+            Host this folder on <strong>GitHub Pages</strong> or <strong>Netlify</strong> over HTTPS, open the link in Chrome on Android, and tap <strong>Add to Home screen / Install app</strong>. You can also feed the live HTTPS URL into <strong>PWABuilder</strong> to generate a standalone Android APK.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Mobile Navigation -->
+    <nav class="bottom-nav no-print" aria-label="Primary Navigation">
+      <button class="nav-item active" data-tab="dashboard">
+        <span class="nav-ico">📊</span><span>Home</span>
+      </button>
+      <button class="nav-item" data-tab="billing">
+        <span class="nav-ico">🧾</span><span>Bill</span>
+      </button>
+      <button class="nav-item" data-tab="customers">
+        <span class="nav-ico">🧵</span><span>Ledger</span>
+      </button>
+      <button class="nav-item" data-tab="expenses">
+        <span class="nav-ico">⚡</span><span>P&amp;L</span>
+      </button>
+      <button class="nav-item" data-tab="history">
+        <span class="nav-ico">🗂️</span><span>History</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <span class="nav-ico">⚙️</span><span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Printable Document Container (shown only during window.print) -->
+  <div id="printArea" class="print-area"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
