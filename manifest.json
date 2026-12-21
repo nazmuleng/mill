@@ -1,0 +1,32 @@
+{
+  "name": "M/S Nazmul Twisting Mills — Business & Labour Billing",
+  "short_name": "Nazmul Mills",
+  "description": "Offline-first labour payroll, customer ledger, expense tracking & business accounting app for M/S Nazmul Twisting Mills, Sirajganj.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f7",
+  "theme_color": "#0f4c5c",
+  "orientation": "portrait",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
